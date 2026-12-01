@@ -12,6 +12,7 @@ import (
 
 	"github.com/linuxsuren/modbus-hub/internal/modbus"
 	"github.com/linuxsuren/modbus-hub/internal/model"
+	"github.com/linuxsuren/modbus-hub/internal/serialconsole"
 	"github.com/linuxsuren/modbus-hub/internal/sink"
 	"github.com/linuxsuren/modbus-hub/internal/version"
 	"github.com/linuxsuren/modbus-hub/web"
@@ -23,6 +24,9 @@ type Server struct {
 	DB  *gorm.DB
 	Mgr *modbus.Manager
 
+	// Serial 原始串口终端（与 Modbus 轮询互斥：同一串口同时只能被一方打开）。
+	Serial *serialconsole.Console
+
 	mqtt      *sink.MQTTPublisher
 	tcp       *sink.TCPServer
 	cancelMqtt func()
@@ -31,7 +35,7 @@ type Server struct {
 
 // NewServer 创建服务并装配转发链路。
 func NewServer(db *gorm.DB, mgr *modbus.Manager) (*Server, error) {
-	s := &Server{DB: db, Mgr: mgr}
+	s := &Server{DB: db, Mgr: mgr, Serial: serialconsole.New()}
 	if err := s.restartSinks(); err != nil {
 		// 转发器起不来不阻塞服务（例如 broker 暂不可达），只记录状态
 		log.Printf("[sink] 初始化转发器存在失败项: %v", err)
@@ -97,6 +101,14 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/connections/{id}/test", s.testConnection)
 	mux.HandleFunc("POST /api/connections/probe-baud", s.probeBaud)
 	mux.HandleFunc("GET /api/serial/ports", s.serialPorts)
+
+	// 串口终端（原始字节收发）
+	mux.HandleFunc("GET /api/serial/console", s.serialConsoleStatus)
+	mux.HandleFunc("POST /api/serial/console/open", s.serialConsoleOpen)
+	mux.HandleFunc("POST /api/serial/console/close", s.serialConsoleClose)
+	mux.HandleFunc("POST /api/serial/console/write", s.serialConsoleWrite)
+	mux.HandleFunc("POST /api/serial/console/clear", s.serialConsoleClear)
+	mux.HandleFunc("GET /api/serial/console/events", s.serialConsoleEvents)
 
 	// 点位
 	mux.HandleFunc("GET /api/points", s.listPoints)

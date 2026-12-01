@@ -42,7 +42,7 @@ func List() ([]Port, error) {
 			if strings.Contains(g.glob, "by-id") || strings.Contains(g.glob, "by-path") {
 				name = filepath.Base(m)
 			}
-			ports = append(ports, Port{Path: m, Name: name})
+			ports = append(ports, Port{Path: m, Name: name, Hint: inferHint(m, name)})
 		}
 	}
 	sort.SliceStable(ports, func(i, j int) bool { return ports[i].Path < ports[j].Path })

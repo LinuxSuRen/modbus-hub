@@ -10,6 +10,7 @@
         <el-menu-item index="connections">连接管理</el-menu-item>
         <el-menu-item index="points">点位管理</el-menu-item>
         <el-menu-item index="manual">手动读写</el-menu-item>
+        <el-menu-item index="serial">串口终端</el-menu-item>
         <el-menu-item index="sinks">转发设置</el-menu-item>
       </el-menu>
       <a href="https://github.com/linuxsuren/modbus-hub" target="_blank" rel="noreferrer"
@@ -25,6 +26,7 @@
       <Connections v-else-if="page === 'connections'" @changed="reloadHint" />
       <Points v-else-if="page === 'points'" />
       <Manual v-else-if="page === 'manual'" />
+      <Serial v-else-if="page === 'serial'" />
       <Sinks v-else-if="page === 'sinks'" />
     </el-main>
   </el-container>
@@ -37,10 +39,11 @@ import Overview from './views/Overview.vue'
 import Connections from './views/Connections.vue'
 import Points from './views/Points.vue'
 import Manual from './views/Manual.vue'
+import Serial from './views/Serial.vue'
 import Sinks from './views/Sinks.vue'
 
 // 菜单选中状态落在 URL hash（#/points）：刷新页面、浏览器前进/后退都保持当前页
-const pages = ['overview', 'connections', 'points', 'manual', 'sinks']
+const pages = ['overview', 'connections', 'points', 'manual', 'serial', 'sinks']
 
 function pageFromHash() {
   const h = location.hash.replace(/^#\/?/, '')
