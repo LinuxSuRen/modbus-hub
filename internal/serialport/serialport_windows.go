@@ -57,7 +57,7 @@ func List() ([]Port, error) {
 
 	ports := make([]Port, 0, len(names))
 	for com, desc := range names {
-		ports = append(ports, Port{Path: com, Name: desc})
+		ports = append(ports, Port{Path: com, Name: desc, Hint: inferHint(com, desc)})
 	}
 	sort.Slice(ports, func(i, j int) bool { return comOrder(ports[i].Path) < comOrder(ports[j].Path) })
 	return ports, nil
