@@ -60,11 +60,17 @@
         <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap">
           <span>收发日志</span>
           <el-text size="small" type="info">收 {{ status.rxBytes || 0 }} 字节 / 发 {{ status.txBytes || 0 }} 字节</el-text>
+          <el-tag v-if="status.rxBytes > 0" type="success" size="small">已收到回包</el-tag>
+          <el-tag v-else-if="status.txBytes > 0" type="warning" size="small">尚未收到回包</el-tag>
           <div style="flex: 1"></div>
           <el-switch v-model="autoScroll" active-text="自动滚动" size="small" />
           <el-button size="small" @click="clearLog">清空</el-button>
         </div>
       </template>
+      <el-alert v-if="status.open && status.txBytes > 0 && status.rxBytes === 0" type="warning"
+        :closable="false" show-icon style="margin-bottom: 12px"
+        title="已发送数据，但还没有收到任何回包"
+        description="很多低成本 USB 继电器（如部分 LCUS 型号）是单向只写的，不回包属正常。若设备本应回包，请检查：设备 TX → 适配器 RX 接线、TX/RX 是否接反、是否共地，以及波特率/校验位是否匹配。" />
       <div ref="logEl" class="serial-log">
         <div v-if="!frames.length" class="empty">暂无收发记录，打开串口后发送数据或等待设备上报</div>
         <div v-for="f in frames" :key="f.seq" class="line">
@@ -221,6 +227,10 @@ const selectedPortHint = computed(() => {
 })
 
 let es = null
+// lastSeq 记录已展示的最大帧序号，用于 SSE 断线重连后的历史回放去重。
+let lastSeq = 0
+// statusTimer 合并高频收发帧的状态刷新，避免每帧一次 HTTP 请求。
+let statusTimer = null
 
 onMounted(async () => {
   await Promise.all([loadPorts(), refreshStatus()])
@@ -229,6 +239,7 @@ onMounted(async () => {
 
 onUnmounted(() => {
   if (es) es.close()
+  if (statusTimer) clearTimeout(statusTimer)
 })
 
 async function loadPorts() {
@@ -263,12 +274,30 @@ function connectSSE() {
       return
     }
     pushFrame(f)
-    if (f.dir === 'info' || f.dir === 'error') refreshStatus()
+    if (f.dir === 'info' || f.dir === 'error') {
+      refreshStatus()
+    } else {
+      // 收到收发帧后合并刷新一次状态，让顶部收发字节数实时更新。
+      scheduleStatusRefresh()
+    }
   })
   es.onerror = () => {} // 交给浏览器自动重连
 }
 
+function scheduleStatusRefresh() {
+  if (statusTimer) return
+  statusTimer = setTimeout(() => {
+    statusTimer = null
+    refreshStatus()
+  }, 300)
+}
+
 function pushFrame(f) {
+  // 断线重连时服务端会回放历史帧，按序号去重避免日志重复。
+  if (f.seq) {
+    if (f.seq <= lastSeq) return
+    lastSeq = f.seq
+  }
   frames.value.push(f)
   if (frames.value.length > 2000) frames.value.splice(0, frames.value.length - 2000)
   if (autoScroll.value) {

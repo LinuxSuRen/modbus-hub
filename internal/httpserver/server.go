@@ -27,8 +27,8 @@ type Server struct {
 	// Serial 原始串口终端（与 Modbus 轮询互斥：同一串口同时只能被一方打开）。
 	Serial *serialconsole.Console
 
-	mqtt      *sink.MQTTPublisher
-	tcp       *sink.TCPServer
+	mqtt       *sink.MQTTPublisher
+	tcp        *sink.TCPServer
 	cancelMqtt func()
 	cancelTCP  func()
 }
