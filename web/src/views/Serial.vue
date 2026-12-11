@@ -86,84 +86,146 @@
     <el-card shadow="never" style="margin-top: 16px">
       <template #header>
         <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap">
-          <span>常用继电器指令</span>
-          <el-text size="small" type="info">先打开串口，再点按发送；LCUS 默认 9600 8N1</el-text>
+          <span>设备指令</span>
+          <el-select v-model="deviceType" class="device-select" style="width: 230px" @change="onTypeChange">
+            <el-option v-for="t in deviceTypes" :key="t.id" :value="t.id" :label="t.label" />
+          </el-select>
+          <el-text size="small" type="info">{{ currentType.hint }}</el-text>
         </div>
       </template>
-      <el-form inline>
-        <el-form-item label="LCUS 通道">
-          <el-input-number v-model="relayChannel" :min="1" :max="8" />
-        </el-form-item>
-        <el-form-item>
-          <el-button type="success" :disabled="!status.open" @click="sendPreset(lcusFrame(relayChannel, 1))">
-            吸合
-          </el-button>
-          <el-button type="warning" :disabled="!status.open" @click="sendPreset(lcusFrame(relayChannel, 0))">
-            断开
-          </el-button>
-          <el-button :disabled="!status.open" @click="sendPreset('FF')">查询全部状态</el-button>
-          <el-button :disabled="!status.open" @click="sendAll(1)">全部吸合</el-button>
-          <el-button :disabled="!status.open" @click="sendAll(0)">全部断开</el-button>
-        </el-form-item>
-      </el-form>
-      <el-divider style="margin: 6px 0 14px" />
 
-      <div class="proto-intro">
-        许多低成本继电器模块（如 LCUS-2）使用 <b>4 字节十六进制指令</b>：
-        <code>[起始码] [通道号] [动作] [校验码]</code>
-      </div>
-      <el-descriptions :column="4" border size="small" style="margin-top: 10px">
-        <el-descriptions-item label="起始码">
-          <code>A0</code>
-          <div class="proto-note">固定起始标志</div>
-        </el-descriptions-item>
-        <el-descriptions-item label="通道号">
-          <code>{{ hex2(relayChannel) }}</code>
-          <div class="proto-note">01 为第 1 路，第 2 路用 02</div>
-        </el-descriptions-item>
-        <el-descriptions-item label="动作">
-          <code>01 / 00</code>
-          <div class="proto-note">01 吸合，00 断开</div>
-        </el-descriptions-item>
-        <el-descriptions-item label="校验码（吸合时）">
-          <code>{{ hex2(lcusChecksum(relayChannel, 1)) }}</code>
-          <div class="proto-note">前三字节之和取低 8 位</div>
-        </el-descriptions-item>
-      </el-descriptions>
-      <div class="proto-example">
-        <div>
-          当前第 {{ relayChannel }} 路：
-          <code class="frame">{{ lcusFrame(relayChannel, 1) }}</code>
-          <span class="muted">吸合（A0 + {{ hex2(relayChannel) }} + 01 = {{ hex2(lcusChecksum(relayChannel, 1)) }}）</span>
-          <code class="frame" style="margin-left: 16px">{{ lcusFrame(relayChannel, 0) }}</code>
-          <span class="muted">断开（A0 + {{ hex2(relayChannel) }} + 00 = {{ hex2(lcusChecksum(relayChannel, 0)) }}）</span>
+      <!-- LCUS 系列：4 字节十六进制帧 -->
+      <template v-if="deviceType === 'lcus'">
+        <el-form inline>
+          <el-form-item label="通道">
+            <el-input-number v-model="relayChannel" :min="1" :max="8" />
+          </el-form-item>
+          <el-form-item>
+            <el-button type="success" :disabled="!status.open" @click="sendPreset(lcusFrame(relayChannel, 1))">
+              吸合
+            </el-button>
+            <el-button type="warning" :disabled="!status.open" @click="sendPreset(lcusFrame(relayChannel, 0))">
+              断开
+            </el-button>
+            <el-button :disabled="!status.open" @click="sendPreset('FF')">查询全部状态</el-button>
+            <el-button :disabled="!status.open" @click="sendAll(1)">全部吸合</el-button>
+            <el-button :disabled="!status.open" @click="sendAll(0)">全部断开</el-button>
+          </el-form-item>
+        </el-form>
+        <el-divider style="margin: 6px 0 14px" />
+        <div class="proto-intro">
+          许多低成本继电器模块（如 LCUS-2）使用 <b>4 字节十六进制指令</b>：
+          <code>[起始码] [通道号] [动作] [校验码]</code>
         </div>
-        <div style="margin-top: 8px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap">
-          <el-button size="small" type="primary" plain :disabled="!status.open" @click="sendPreset('A0 01 01 A2')">
-            发送测试命令 A0 01 01 A2
-          </el-button>
-          <el-text size="small" type="info">若第 1 路继电器吸合，基本可以确定就是这种协议</el-text>
+        <el-descriptions :column="4" border size="small" style="margin-top: 10px">
+          <el-descriptions-item label="起始码">
+            <code>A0</code>
+            <div class="proto-note">固定起始标志</div>
+          </el-descriptions-item>
+          <el-descriptions-item label="通道号">
+            <code>{{ hex2(relayChannel) }}</code>
+            <div class="proto-note">01 为第 1 路，第 2 路用 02</div>
+          </el-descriptions-item>
+          <el-descriptions-item label="动作">
+            <code>01 / 00</code>
+            <div class="proto-note">01 吸合，00 断开</div>
+          </el-descriptions-item>
+          <el-descriptions-item label="校验码（吸合时）">
+            <code>{{ hex2(lcusChecksum(relayChannel, 1)) }}</code>
+            <div class="proto-note">前三字节之和取低 8 位</div>
+          </el-descriptions-item>
+        </el-descriptions>
+        <div class="proto-example">
+          <div>
+            当前第 {{ relayChannel }} 路：
+            <code class="frame">{{ lcusFrame(relayChannel, 1) }}</code>
+            <span class="muted">吸合</span>
+            <code class="frame" style="margin-left: 16px">{{ lcusFrame(relayChannel, 0) }}</code>
+            <span class="muted">断开</span>
+          </div>
         </div>
-      </div>
+        <el-alert type="info" :closable="false" show-icon style="margin-top: 12px"
+          title="状态查询发送 FF；部分型号回复 CHx:ON/OFF 文本或 01/00 位图，也有型号只写不回，属正常现象。" />
+      </template>
 
-      <el-divider style="margin: 14px 0" />
-      <el-form inline>
-        <el-form-item label="其它常见协议">
-          <el-button size="small" :disabled="!status.open" @click="sendPreset('D0 01')">D0 01 吸合</el-button>
-          <el-button size="small" :disabled="!status.open" @click="sendPreset('D0 00')">D0 00 断开</el-button>
-          <el-button size="small" :disabled="!status.open" @click="sendPreset('01 01 00 00 00 08 BD CC')">
-            Modbus 读线圈
-          </el-button>
-          <el-button size="small" :disabled="!status.open" @click="sendPreset('01 05 00 00 FF 00 8C 3A')">
-            Modbus 地址0 吸合
-          </el-button>
-          <el-button size="small" :disabled="!status.open" @click="sendPreset('01 05 00 00 00 00 CD CA')">
-            Modbus 地址0 断开
-          </el-button>
-        </el-form-item>
-      </el-form>
-      <el-alert type="info" :closable="false" show-icon
-        title="状态查询：发送 FF。部分型号回复 CHx:ON/OFF 文本或 01/00 位图，也有型号只写不回，属正常现象。" />
+      <!-- 两字节简单继电器 -->
+      <template v-else-if="deviceType === 'd0'">
+        <el-form inline>
+          <el-form-item>
+            <el-button type="success" :disabled="!status.open" @click="sendPreset('D0 01')">吸合</el-button>
+            <el-button type="warning" :disabled="!status.open" @click="sendPreset('D0 00')">断开</el-button>
+          </el-form-item>
+        </el-form>
+        <el-alert type="info" :closable="false" show-icon
+          title="两字节简单协议：D0 01 吸合、D0 00 断开，常见于部分 CH340 USB 继电器，单向只写不回包属正常。" />
+      </template>
+
+      <!-- Modbus RTU 继电器：FC5 写线圈 / FC1 读线圈，帧按参数现算 -->
+      <template v-else-if="deviceType === 'modbus'">
+        <el-form inline>
+          <el-form-item label="从站号">
+            <el-input-number v-model="mbUnit" :min="1" :max="247" />
+          </el-form-item>
+          <el-form-item label="线圈地址">
+            <el-input-number v-model="mbCoil" :min="0" :max="65535" />
+          </el-form-item>
+          <el-form-item>
+            <el-button type="success" :disabled="!status.open" @click="sendPreset(modbusFrame(5, 1))">
+              吸合
+            </el-button>
+            <el-button type="warning" :disabled="!status.open" @click="sendPreset(modbusFrame(5, 0))">
+              断开
+            </el-button>
+            <el-button :disabled="!status.open" @click="sendPreset(modbusFrame(1, 0))">读线圈</el-button>
+          </el-form-item>
+        </el-form>
+        <el-divider style="margin: 6px 0 14px" />
+        <div class="proto-intro">
+          Modbus RTU 帧（CRC 现算）：<code>[从站] [功能码] [地址] [数据] [CRC]</code>。
+          写线圈为 FC5（<code>FF 00</code> 吸合 / <code>00 00</code> 断开），读线圈为 FC1（数量 8）。
+        </div>
+        <div class="proto-example">
+          <div>
+            当前参数：
+            <code class="frame">{{ modbusFrame(5, 1) }}</code>
+            <span class="muted">吸合</span>
+            <code class="frame" style="margin-left: 16px">{{ modbusFrame(5, 0) }}</code>
+            <span class="muted">断开</span>
+          </div>
+        </div>
+      </template>
+
+      <!-- ESP-12E / ESP8266：AT 指令（文本，自动追加 \r\n） -->
+      <template v-else-if="deviceType === 'esp12e'">
+        <el-form inline>
+          <el-form-item label="WiFi 名称">
+            <el-input v-model="espSsid" placeholder="SSID" style="width: 180px" />
+          </el-form-item>
+          <el-form-item label="密码">
+            <el-input v-model="espPass" type="password" show-password placeholder="开放网络留空"
+              style="width: 160px" @keydown.enter.prevent="joinWifi" />
+          </el-form-item>
+          <el-form-item>
+            <el-button type="primary" :disabled="!status.open || !espSsid" @click="joinWifi">连接 WiFi</el-button>
+            <el-button :disabled="!status.open" @click="sendText('AT+CWJAP?')">查询连接</el-button>
+            <el-button :disabled="!status.open" @click="sendText('AT+CWQAP')">断开 WiFi</el-button>
+          </el-form-item>
+        </el-form>
+        <el-divider style="margin: 6px 0 14px" />
+        <el-form inline>
+          <el-form-item label="常用指令">
+            <el-button size="small" :disabled="!status.open" @click="sendText('AT')">AT 测试</el-button>
+            <el-button size="small" :disabled="!status.open" @click="sendText('AT+GMR')">查版本</el-button>
+            <el-button size="small" :disabled="!status.open" @click="sendText('AT+CWMODE?')">查模式</el-button>
+            <el-button size="small" :disabled="!status.open" @click="sendText('AT+CWMODE=1')">切 station 模式</el-button>
+            <el-button size="small" :disabled="!status.open" @click="sendText('AT+RST')">重启</el-button>
+            <el-button size="small" :disabled="!status.open" @click="sendText('AT+CIPSTATUS')">查连接状态</el-button>
+          </el-form-item>
+        </el-form>
+        <el-alert type="info" :closable="false" show-icon
+          title="ESP-12E 默认 115200 8N1；指令以文本发送并自动追加 \r\n"
+          description="连接 WiFi（AT+CWJAP）最长约 15 秒无应答，成功返回 WIFI CONNECTED / WIFI GOT IP。若连不上路由器，先 AT+CWMODE=1 切到 station 模式。继电器控制需定制固件指令，可在下方「发送」用文本模式自由输入。" />
+      </template>
     </el-card>
 
     <el-card shadow="never" style="margin-top: 16px">
@@ -220,6 +282,34 @@ const status = reactive({
 const form = reactive({ addr: '', baud: 9600, dataBits: 8, parity: 'N', stopBits: 1 })
 const sendForm = reactive({ data: '', format: 'hex', appendCrlf: false })
 const relayChannel = ref(1)
+
+// 设备指令目录：选择类型后按 hint 提示建议参数（串口未打开时自动带出波特率）。
+const deviceTypes = [
+  { id: 'lcus', label: 'LCUS 继电器', baud: 9600, hint: '4 字节十六进制帧，默认 9600 8N1' },
+  { id: 'd0', label: '两字节简单继电器', baud: 9600, hint: 'D0 01 吸合 / D0 00 断开，默认 9600 8N1' },
+  { id: 'modbus', label: 'Modbus RTU 继电器', baud: 9600, hint: 'FC5 写线圈 / FC1 读线圈，帧按参数现算' },
+  { id: 'esp12e', label: 'ESP-12E / ESP8266（AT 指令）', baud: 115200, hint: 'AT 指令走文本模式，默认 115200 8N1' },
+]
+const deviceType = ref('lcus')
+const currentType = computed(() => deviceTypes.find((t) => t.id === deviceType.value) || deviceTypes[0])
+
+const mbUnit = ref(1)
+const mbCoil = ref(0)
+const espSsid = ref('')
+const espPass = ref('')
+
+function onTypeChange() {
+  if (status.open) {
+    if (status.config.baud !== currentType.value.baud) {
+      ElMessage.warning(`当前串口已按 ${status.config.baud} 打开，${currentType.value.label} 建议 ${currentType.value.baud}`)
+    }
+    return
+  }
+  if (form.baud !== currentType.value.baud) {
+    form.baud = currentType.value.baud
+    ElMessage.info(`已按 ${currentType.value.label} 建议参数调整波特率为 ${currentType.value.baud}`)
+  }
+}
 
 const selectedPortHint = computed(() => {
   const p = ports.value.find((p) => p.path === form.addr)
@@ -360,6 +450,48 @@ function lcusChecksum(channel, state) {
 
 function lcusFrame(channel, state) {
   return [0xa0, channel, state, lcusChecksum(channel, state)].map(hex2).join(' ')
+}
+
+// crc16Modbus 计算 Modbus CRC（多项式 0xA001，低字节在前）。
+function crc16Modbus(bytes) {
+  let crc = 0xffff
+  for (const b of bytes) {
+    crc ^= b
+    for (let i = 0; i < 8; i++) {
+      crc = crc & 1 ? (crc >> 1) ^ 0xa001 : crc >> 1
+    }
+  }
+  return [crc & 0xff, (crc >> 8) & 0xff]
+}
+
+// modbusFrame 生成继电器控制帧：fc=5 按吸合/断开写线圈（action 1/0），fc=1 读 8 个线圈。
+function modbusFrame(fc, action) {
+  const head = [mbUnit.value, fc, (mbCoil.value >> 8) & 0xff, mbCoil.value & 0xff]
+  if (fc === 5) {
+    head.push(action ? 0xff : 0x00, 0x00)
+  } else {
+    head.push(0x00, 0x08)
+  }
+  return [...head, ...crc16Modbus(head)].map(hex2).join(' ')
+}
+
+// joinWifi 组网指令 AT+CWJAP="ssid","password"。
+function joinWifi() {
+  sendText(`AT+CWJAP="${espSsid.value}","${espPass.value}"`)
+}
+
+// sendText 以文本模式发送（自动追加 \r\n），用于 ESP AT 指令。
+async function sendText(text) {
+  if (!status.open) {
+    ElMessage.warning('请先打开串口')
+    return
+  }
+  try {
+    const r = await api.post('/api/serial/console/write', { data: text, format: 'text', appendCrlf: true })
+    if (!r.ok) ElMessage.error(`发送失败：${r.error}`)
+  } catch (e) {
+    ElMessage.error(e.message)
+  }
 }
 
 async function sendPreset(hex) {
