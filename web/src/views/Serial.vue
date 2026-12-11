@@ -220,6 +220,7 @@
             <el-button size="small" :disabled="!status.open" @click="sendText('AT+CWMODE=1')">切 station 模式</el-button>
             <el-button size="small" :disabled="!status.open" @click="sendText('AT+RST')">重启</el-button>
             <el-button size="small" :disabled="!status.open" @click="sendText('AT+CIPSTATUS')">查连接状态</el-button>
+            <el-button size="small" :disabled="!status.open" @click="sendText('AT+CIPSTA?')">查本机 IP</el-button>
           </el-form-item>
         </el-form>
         <el-alert type="info" :closable="false" show-icon
